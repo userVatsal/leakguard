@@ -1,0 +1,5 @@
+- id: leakguard
+  name: LeakGuard secret scan
+  entry: python -m leakguard.cli
+  language: python
+  pass_filenames: false
