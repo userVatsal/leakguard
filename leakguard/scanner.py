@@ -18,14 +18,14 @@ RULES = [
     ("Private key block", "CRITICAL", re.compile(r"-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----")),
     ("JWT", "MEDIUM", re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b")),
     ("Database URL with password", "HIGH", re.compile(r"\b(postgres|postgresql|mysql|mongodb(\+srv)?|redis)://[^:\s/]+:[^@\s]+@")),
-    ("Hard-coded password", "MEDIUM", re.compile(r"(?i)\b(password|passwd|pwd|secret|api_?key|token)\s*[:=]\s*['\"]([^'\"]{8,})['\"]")),
+    ("Hard-coded password", "MEDIUM", re.compile(r"(?i)(?<![a-z])(password|passwd|pwd|secret|api_?key|token)['\"]?\s*[:=]\s*['\"]([^'\"]{8,})['\"]")),
 ]
 
 # Long random-looking strings assigned to variables
 CANDIDATE = re.compile(r"['\"]([A-Za-z0-9+/=_\-]{24,})['\"]")
 ENTROPY_THRESHOLD = 4.5
 
-SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist", "build"}
+SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist", "build", ".pytest_cache", ".next"}
 SKIP_EXT = {".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip", ".ico", ".woff", ".woff2", ".lock"}
 ALLOW_MARKER = "leakguard:allow"
 PLACEHOLDERS = ("example", "placeholder", "changeme", "your_", "xxxx", "dummy")

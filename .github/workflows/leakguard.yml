@@ -13,4 +13,4 @@ jobs:
       - run: pip install pytest
       - run: python -m pytest -q
       - name: Block the merge if secrets are found
-        run: python -m leakguard.cli leakguard --history --fail-on HIGH
+        run: python -m leakguard.cli . --history --fail-on HIGH --exclude 'tests/*'

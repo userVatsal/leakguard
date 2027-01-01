@@ -1,0 +1,82 @@
+{
+ "files": {
+  "leakguard/__init__.py": "from .scanner import Finding, scan_git_history, scan_path, scan_text\n\n__all__ = [\"Finding\", \"scan_git_history\", \"scan_path\", \"scan_text\"]\n",
+  "leakguard/scanner.py": "\"\"\"LeakGuard: finds leaked secrets (API keys, passwords, private keys) in code and git history.\"\"\"\nfrom __future__ import annotations\n\nimport math\nimport os\nimport re\nimport subprocess\nfrom dataclasses import dataclass\nfrom pathlib import Path\n\n# Each rule: name, severity, compiled pattern\nRULES = [\n    (\"AWS access key ID\", \"HIGH\", re.compile(r\"\\b(AKIA|ASIA)[0-9A-Z]{16}\\b\")),\n    (\"GitHub token\", \"HIGH\", re.compile(r\"\\bgh[pousr]_[A-Za-z0-9]{36,}\\b\")),\n    (\"Stripe secret key\", \"HIGH\", re.compile(r\"\\bsk_(live|test)_[A-Za-z0-9]{20,}\\b\")),\n    (\"Slack token\", \"HIGH\", re.compile(r\"\\bxox[abprs]-[A-Za-z0-9-]{10,}\\b\")),\n    (\"Google API key\", \"HIGH\", re.compile(r\"\\bAIza[0-9A-Za-z_\\-]{35}\\b\")),\n    (\"Private key block\", \"CRITICAL\", re.compile(r\"-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----\")),\n    (\"JWT\", \"MEDIUM\", re.compile(r\"\\beyJ[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\.[A-Za-z0-9_\\-]{10,}\\b\")),\n    (\"Database URL with password\", \"HIGH\", re.compile(r\"\\b(postgres|postgresql|mysql|mongodb(\\+srv)?|redis)://[^:\\s/]+:[^@\\s]+@\")),\n    (\"Hard-coded password\", \"MEDIUM\", re.compile(r\"(?i)(?<![a-z])(password|passwd|pwd|secret|api_?key|token)['\\\"]?\\s*[:=]\\s*['\\\"]([^'\\\"]{8,})['\\\"]\")),\n]\n\n# Long random-looking strings assigned to variables\nCANDIDATE = re.compile(r\"['\\\"]([A-Za-z0-9+/=_\\-]{24,})['\\\"]\")\nENTROPY_THRESHOLD = 4.5\n\nSKIP_DIRS = {\".git\", \"node_modules\", \"venv\", \".venv\", \"__pycache__\", \"dist\", \"build\", \".pytest_cache\", \".next\"}\nSKIP_EXT = {\".png\", \".jpg\", \".jpeg\", \".gif\", \".pdf\", \".zip\", \".ico\", \".woff\", \".woff2\", \".lock\"}\nALLOW_MARKER = \"leakguard:allow\"\nPLACEHOLDERS = (\"example\", \"placeholder\", \"changeme\", \"your_\", \"xxxx\", \"dummy\")\n\n\n@dataclass(frozen=True)\nclass Finding:\n    source: str\n    line_no: int\n    rule: str\n    severity: str\n    preview: str\n\n    def as_text(self) -> str:\n        return f\"[{self.severity}] {self.rule} in {self.source}:{self.line_no}  {self.preview}\"\n\n\ndef shannon_entropy(s: str) -> float:\n    if not s:\n        return 0.0\n    counts = {c: s.count(c) for c in set(s)}\n    return -sum((n / len(s)) * math.log2(n / len(s)) for n in counts.values())\n\n\ndef mask(secret: str) -> str:\n    \"\"\"Never print a full secret: keep 4 characters at each end.\"\"\"\n    return secret if len(secret) <= 8 else f\"{secret[:4]}...{secret[-4:]}\"\n\n\ndef scan_line(line: str, source: str, line_no: int) -> list[Finding]:\n    if ALLOW_MARKER in line:\n        return []\n    found: list[Finding] = []\n    for name, severity, pattern in RULES:\n        m = pattern.search(line)\n        if not m:\n            continue\n        value = m.group(2) if name == \"Hard-coded password\" else m.group(0)\n        if any(p in value.lower() for p in PLACEHOLDERS):\n            continue\n        found.append(Finding(source, line_no, name, severity, mask(value)))\n    if not found:\n        for m in CANDIDATE.finditer(line):\n            value = m.group(1)\n            if shannon_entropy(value) >= ENTROPY_THRESHOLD and not any(p in value.lower() for p in PLACEHOLDERS):\n                found.append(Finding(source, line_no, \"High-entropy string\", \"LOW\", mask(value)))\n                break\n    return found\n\n\ndef scan_text(text: str, source: str) -> list[Finding]:\n    out: list[Finding] = []\n    for i, line in enumerate(text.splitlines(), start=1):\n        out.extend(scan_line(line, source, i))\n    return out\n\n\ndef scan_path(root: str | Path) -> list[Finding]:\n    root = Path(root)\n    files = [root] if root.is_file() else []\n    if root.is_dir():\n        for dirpath, dirnames, filenames in os.walk(root):\n            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]\n            files += [Path(dirpath) / f for f in filenames]\n    out: list[Finding] = []\n    for f in files:\n        if f.suffix.lower() in SKIP_EXT:\n            continue\n        try:\n            text = f.read_text(encoding=\"utf-8\")\n        except (UnicodeDecodeError, OSError):\n            continue\n        out.extend(scan_text(text, str(f)))\n    return out\n\n\ndef scan_git_history(repo: str | Path) -> list[Finding]:\n    \"\"\"Scan every line ever added in the repo's history, so deleted secrets are still caught.\"\"\"\n    log = subprocess.run([\"git\", \"-C\", str(repo), \"log\", \"-p\", \"--all\", \"--no-color\", \"--format=commit %H\"],\n                         capture_output=True, text=True, check=True).stdout\n    out: list[Finding] = []\n    commit, path, new_line = \"\", \"\", 0\n    for line in log.splitlines():\n        if line.startswith(\"commit \"):\n            commit = line.split()[1][:8]\n        elif line.startswith(\"+++ \"):\n            path = line[6:] if line.startswith(\"+++ b/\") else line[4:]\n        elif line.startswith(\"@@\"):\n            m = re.search(r\"\\+(\\d+)\", line)\n            new_line = int(m.group(1)) if m else 0\n        elif line.startswith(\"+\") and not line.startswith(\"+++\"):\n            out.extend(scan_line(line[1:], f\"{commit}:{path}\", new_line))\n            new_line += 1\n        elif not line.startswith(\"-\"):\n            new_line += 1\n    return out\n",
+  "web_api.py": "\"\"\"The functions the web page calls. All the detection happens in leakguard.scanner.\"\"\"\nimport json\nimport re\n\nfrom leakguard.scanner import RULES, scan_text\n\nLEVELS = [\"LOW\", \"MEDIUM\", \"HIGH\", \"CRITICAL\"]\n\n# Made-up keys, joined at run time so no scanner (ours or GitHub's) ever sees a key in this file.\nSAMPLE = \"\\n\".join([\n    \"import os\",\n    \"\",\n    \"# settings.py\",\n    'DEBUG = True',\n    f'AWS_KEY = \"{\"AKIA\" + \"Q3EGR7T2WMX9KD5P\"}\"',\n    'DATABASE_URL = \"' + \"postgres\" + \"://admin:\" + \"Tr0ub4dor\" + '@db.internal/shop\"',\n    'API_KEY = os.environ[\"API_KEY\"]          # fine: read from the environment',\n    'password = \"your_password_here\"          # fine: a placeholder',\n    f'admin_password = \"{\"Winter\" + \"2026\" + \"!Lion\"}\"',\n    f'GITHUB = \"{\"ghp\" + \"_\" + \"k2Jf9Qm4Xv7Lw1Rb8Nc3Td6Hy5Gs0Pz2Ua4E\"}\"',\n])\n\n\ndef scan(text: str, fail_on: str) -> dict:\n    found = [f.__dict__ for f in scan_text(text, \"pasted code\")]\n    blocking = sum(LEVELS.index(f[\"severity\"]) >= LEVELS.index(fail_on) for f in found)\n    return {\"text\": text, \"findings\": found, \"blocking\": blocking, \"lines\": len(text.splitlines())}\n\n\ndef initial() -> dict:\n    \"\"\"Saved example shown while Python loads. Secrets are blanked so bundle.json never holds a whole one.\"\"\"\n    first = scan(SAMPLE, \"MEDIUM\")\n    lines = first[\"text\"].split(\"\\n\")\n    for f in first[\"findings\"]:\n        i = f[\"line_no\"] - 1\n        lines[i] = re.sub(r'\"([^\"]{9,})\"', lambda m: f'\"{m[1][:4]}{\"\\u2022\" * 8}\"', lines[i])\n    first[\"text\"] = \"\\n\".join(lines)\n    return {\"scan\": first, \"rules\": [{\"name\": n, \"severity\": s} for n, s, _ in RULES]}\n\n\ndef handle(action: str, payload: str) -> str:\n    data = json.loads(payload)\n    if action == \"sample\":\n        return json.dumps(SAMPLE)\n    return json.dumps(scan(data[\"text\"], data[\"fail_on\"]))\n"
+ },
+ "initial": {
+  "scan": {
+   "text": "import os\n\n# settings.py\nDEBUG = True\nAWS_KEY = \"AKIA••••••••\"\nDATABASE_URL = \"post••••••••\"\nAPI_KEY = os.environ[\"API_KEY\"]          # fine: read from the environment\npassword = \"your_password_here\"          # fine: a placeholder\nadmin_password = \"Wint••••••••\"\nGITHUB = \"ghp_••••••••\"",
+   "findings": [
+    {
+     "source": "pasted code",
+     "line_no": 5,
+     "rule": "AWS access key ID",
+     "severity": "HIGH",
+     "preview": "AKIA...KD5P"
+    },
+    {
+     "source": "pasted code",
+     "line_no": 6,
+     "rule": "Database URL with password",
+     "severity": "HIGH",
+     "preview": "post...dor@"
+    },
+    {
+     "source": "pasted code",
+     "line_no": 9,
+     "rule": "Hard-coded password",
+     "severity": "MEDIUM",
+     "preview": "Wint...Lion"
+    },
+    {
+     "source": "pasted code",
+     "line_no": 10,
+     "rule": "GitHub token",
+     "severity": "HIGH",
+     "preview": "ghp_...Ua4E"
+    }
+   ],
+   "blocking": 4,
+   "lines": 10
+  },
+  "rules": [
+   {
+    "name": "AWS access key ID",
+    "severity": "HIGH"
+   },
+   {
+    "name": "GitHub token",
+    "severity": "HIGH"
+   },
+   {
+    "name": "Stripe secret key",
+    "severity": "HIGH"
+   },
+   {
+    "name": "Slack token",
+    "severity": "HIGH"
+   },
+   {
+    "name": "Google API key",
+    "severity": "HIGH"
+   },
+   {
+    "name": "Private key block",
+    "severity": "CRITICAL"
+   },
+   {
+    "name": "JWT",
+    "severity": "MEDIUM"
+   },
+   {
+    "name": "Database URL with password",
+    "severity": "HIGH"
+   },
+   {
+    "name": "Hard-coded password",
+    "severity": "MEDIUM"
+   }
+  ]
+ }
+}
