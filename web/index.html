@@ -61,7 +61,7 @@ function draw() {
     const here = found.filter((f) => f.line === i + 1);
     if (!here.length) return el('div', { className: 'line' }, el('code', {}, line || ' '));
     const b = el('button', { type: 'button', className: 'line hit' }, el('code', {}, ...blackOut(line, here)), el('small', {}, `${NAMES[here[0].rule] || here[0].rule}. Tap to fix`));
-    b.addEventListener('click', () => { const all = splitLines(text); all[i] = fix(line); text = all.join('\n'); fixes += 1; if (pick === 'own') $('#code').value = text; draw(); });
+    b.addEventListener('click', () => { const all = splitLines(text); all[i] = fix(line); text = all.join('\n'); fixes += 1; if (pick === 'own') $('#code').value = text; draw(); window.track?.('secret_fixed', { content_type: pick }); if (pick === 'leaky' && !scan(text).length) window.track?.('file_cleaned'); });
     return b;
   }));
   const done = !n && fixes > 0;
@@ -73,8 +73,10 @@ function choose(p) {
   for (const b of document.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', b.dataset.pick === p);
   $('#own').hidden = p !== 'own'; draw(); if (p === 'own') $('#code').focus();
 }
-document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.pick)));
-$('#code').addEventListener('input', () => { text = $('#code').value; fixes = 0; draw(); });
+document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { choose(b.dataset.pick); window.track?.('file_picked', { content_type: pick }); }));
+let pasted = false;
+$('#code').addEventListener('input', () => { text = $('#code').value; fixes = 0; draw(); if (!pasted) window.track?.('own_code_checked'); pasted = true; });
+$('#use pre').addEventListener('copy', () => window.track?.('install_copied'));
 $('#again').addEventListener('click', () => choose('leaky'));
 $('#ruleset').append(...ruleList.map((r) => el('tr', {}, el('td', {}, NAMES[r.name] || r.name), el('td', { className: 'sev ' + r.severity }, word(r.severity)))));
 choose('leaky');
