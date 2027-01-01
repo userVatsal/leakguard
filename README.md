@@ -1,42 +1,60 @@
 # LeakGuard
 
-Finds leaked secrets (API keys, passwords, private keys, database URLs) in code **and in git history**, before they reach production.
+**Finds passwords and keys in your code and in its history, then stops the merge.**
 
-A secret deleted from the code is still in the git history, and anyone who clones the repository can read it. LeakGuard scans both.
+![LeakGuard on a computer and a phone, showing a case file with a password blacked out](docs/images/showcase.png)
 
-![LeakGuard blocking a merge](docs/screenshot.png)
+Deleting a password from your code doesn't remove it from git. Anyone who copies the repo can still read it in an old commit. LeakGuard checks both places.
 
-## Try it in the browser
+## See it
 
-The page in `web/` runs this project's own Python in the browser, so it can't drift from the code. Nothing typed into it is sent anywhere.
-
-```bash
-python3 -m http.server -d web 8000    # then open http://localhost:8000
-python3 web/build.py                  # rebuild after changing the code (a test checks this)
-```
-
-To put it online, import the repo at [vercel.com/new](https://vercel.com/new) and set the root directory to `web`.
+| The verdict | The rules |
+| --- | --- |
+| ![Secrets blacked out beside a Merge blocked stamp](docs/images/verdict.png) | ![The list of nine rules and how serious each is](docs/images/rules.png) |
 
 ## What it does
-- 9 detection rules: AWS, GitHub, Stripe, Slack and Google keys, private key blocks, JWTs, database URLs with passwords, and hard-coded passwords.
-- Entropy check for random-looking strings that match no rule.
-- Masks every secret in its output, so the report never leaks the secret again.
-- Skips placeholders such as `your_password_here`; add `# leakguard:allow` to a line to accept it.
-- Exits with code 1 at a severity you choose, so a GitHub Actions check or pre-commit hook blocks the merge.
 
-## Use it
+- **Nine rules:** AWS, GitHub, Stripe, Slack and Google keys, private keys, login tokens, database addresses with passwords, and passwords typed into code.
+- **A randomness check** for long, random-looking text that no rule recognises.
+- **Hides what it finds.** The report never shows a whole secret.
+- **Ignores placeholders** such as `your_password_here`. Add `# leakguard:allow` to accept a line.
+
+## Use it on your project
+
 ```bash
 pip install git+https://github.com/userVatsal/leakguard
 
-leakguard .                      # scan the current folder
-leakguard . --history            # also scan every commit
-leakguard . --fail-on HIGH --json
+leakguard .                                   # scan this folder
+leakguard . --history                         # also scan every past commit
+leakguard . --fail-on HIGH --json             # only fail on serious finds
 leakguard . --exclude 'tests/*'               # skip fake keys in your tests
-python -m pytest -q                            # 24 tests
 ```
 
-## Limits
-- The rules catch common formats. A password split across lines, or stored under an unusual name, can slip through.
-- False alarms have not been measured on a wide set of public projects yet.
+It exits with an error when it finds something, so it can block a merge in GitHub Actions or a pre-commit hook. My own repos use it on every push: see [the workflow](.github/workflows/leakguard.yml).
 
-Built by Vatsal Pareshkumar.
+## Run the web page
+
+```bash
+git clone https://github.com/userVatsal/leakguard && cd leakguard
+python3 -m http.server -d web 8000
+```
+
+Then open <http://localhost:8000>. The page runs this project's own Python inside the browser, so it always matches the code, and nothing you type is sent anywhere. After changing the code, run `python3 web/build.py`; a test fails if you forget.
+
+## Where things are
+
+| Path | What's there |
+| --- | --- |
+| `leakguard/scanner.py` | The rules and the scanner |
+| `leakguard/cli.py` | The command line |
+| `web/` | The web page |
+| `tests/` | 24 tests (`python -m pytest -q`) |
+
+## Limits and next steps
+
+- A password split across lines, or stored under an unusual name, can slip through.
+- **Next:** measure false alarms on 20 public projects, then tune the rules.
+
+---
+
+Built by **Vatsal Pareshkumar**, BSc Artificial Intelligence, De Montfort University · [GitHub](https://github.com/userVatsal) · [LinkedIn](https://linkedin.com/in/uservatsal)
