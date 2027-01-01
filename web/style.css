@@ -1,0 +1,19 @@
+@font-face{font-family:'Courier Prime';font-weight:400;font-display:swap;src:url('fonts/courier-prime-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'Courier Prime';font-weight:700;font-display:swap;src:url('fonts/courier-prime-latin-700-normal.woff2') format('woff2')}
+/* LeakGuard: a case file. Secrets are blacked out, and the verdict is a rubber stamp. */
+:root{--desk:#a9b8a4;--sheet:#fbfcf9;--ink:#101410;--soft:#4c564a;--rule:#c5cec1;--stamp:#b3121d;--pass:#14603a}
+*{box-sizing:border-box}body{margin:0;background:var(--desk);color:var(--ink);font:400 18px/1.5 'Courier Prime',Courier,monospace;overflow-wrap:anywhere}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px 60px}header{display:flex;justify-content:space-between;align-items:end;gap:16px;padding-top:26px}
+.tab{background:var(--sheet);padding:12px 24px 10px;font-weight:700;font-size:20px;color:var(--ink);text-decoration:none;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 100%,0 100%)}nav{display:flex;gap:18px;padding-bottom:10px}a{color:var(--ink);text-underline-offset:3px}
+.sheet{background:var(--sheet);padding:54px 60px}.sheet+.sheet{margin-top:26px}
+h1{font-size:clamp(36px,5.6vw,62px);line-height:1.12;letter-spacing:-.045em;margin:0 0 24px;text-wrap:balance}h2{font-size:clamp(25px,3vw,34px);line-height:1.15;letter-spacing:-.03em;margin:0 0 12px}p{margin:0 0 16px;max-width:64ch}.soft{color:var(--soft)}
+.r{background:var(--ink);color:var(--ink);padding:0 .12em;transition:color .15s}h1 .r{cursor:help}h1 .r:hover,h1 .r:focus{color:var(--sheet)}
+label{display:block;margin-bottom:6px}textarea,select{width:100%;font:inherit;color:inherit;background:#fff;border:2px solid var(--ink);border-radius:0;padding:12px}textarea{font-size:16px;line-height:1.6;min-height:280px;white-space:pre;overflow:auto;resize:vertical;display:block}:focus-visible{outline:3px solid #2b6cff;outline-offset:2px}
+.status{font-size:16px;color:var(--soft);margin:12px 0 0;min-height:24px}
+.finding{display:grid;grid-template-columns:1fr 310px;gap:40px;margin-top:34px;padding-top:34px;border-top:2px solid var(--ink);align-items:start}
+.stamp{display:inline-block;transform:rotate(-7deg);border:6px double currentColor;color:var(--stamp);font-weight:700;font-size:38px;line-height:1;letter-spacing:-.02em;padding:16px 16px 10px;margin:14px 0 26px;text-align:center}.stamp.ok{color:var(--pass)}
+.doc{font-size:16px;line-height:1.8;overflow-x:auto}.doc div{display:flex;min-width:max-content}.doc span.no{width:44px;flex:none;color:var(--soft)}.doc code{font:inherit;white-space:pre}.doc .hit code{font-weight:700}
+ol{padding:0;margin:26px 0 0;list-style:none}ol li{padding:12px 0;border-top:1px solid var(--rule);display:grid;grid-template-columns:90px 1fr auto;gap:14px}.sev{font-weight:700}.CRITICAL,.HIGH{color:var(--stamp)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 0;border-bottom:1px solid var(--rule)}td:last-child,th:last-child{width:110px}pre{font:inherit;font-size:17px;background:var(--ink);color:#e9efe6;padding:20px;overflow-x:auto;margin:0 0 20px}footer{padding-top:26px;font-size:16px}
+@media(max-width:760px){.wrap{padding:0 10px 40px}.sheet{padding:34px 20px}.finding{grid-template-columns:1fr;gap:10px}.finding .side{order:-1}.stamp{font-size:32px}nav{gap:12px;font-size:16px}.tab{padding:12px 26px 10px 16px;font-size:18px}ol li{grid-template-columns:1fr auto}ol li .ln{grid-column:1/-1;color:var(--soft);margin-bottom:-10px}}
+.finding>*{min-width:0}
