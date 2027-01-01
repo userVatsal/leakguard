@@ -2,7 +2,9 @@
 
 **Finds passwords and keys in your code and in its history, then stops the merge.**
 
-![LeakGuard on a computer and a phone, showing a case file with a password blacked out](docs/images/showcase.png)
+[![LeakGuard on a computer and a phone, showing a case file with a password blacked out](docs/images/showcase.png)](https://leakguard-gilt.vercel.app)
+
+**[Try LeakGuard live](https://leakguard-gilt.vercel.app)**
 
 Deleting a password from your code doesn't remove it from git. Anyone who copies the repo can still read it in an old commit. LeakGuard checks both places.
 
