@@ -18,7 +18,7 @@ RULES = [
     ("Private key block", "CRITICAL", re.compile(r"-----BEGIN (RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY-----")),
     ("JWT", "MEDIUM", re.compile(r"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b")),
     ("Database URL with password", "HIGH", re.compile(r"\b(postgres|postgresql|mysql|mongodb(\+srv)?|redis)://[^:\s/]+:[^@\s]+@")),
-    ("Hard-coded password", "MEDIUM", re.compile(r"(?i)\b(password|passwd|pwd|secret|api_?key|token)\s*[:=]\s*['\"]([^'\"]{8,})['\"]")),
+    ("Hard-coded password", "MEDIUM", re.compile(r"(?i)(?<![a-z])(password|passwd|pwd|secret|api_?key|token)['\"]?\s*[:=]\s*['\"]([^'\"]{8,})['\"]")),
 ]
 
 # Long random-looking strings assigned to variables

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LeakGuard: find leaked passwords in code</title>
+<meta name="description" content="Paste code and LeakGuard finds the passwords and API keys in it, then decides whether the merge should go ahead.">
+<link rel="stylesheet" href="theme.css">
+<style>
+.view{font:400 14px/1.75 var(--mono);overflow-x:auto;padding:8px 0;margin-top:20px;border:1px solid var(--line)}
+.view div{display:flex;min-width:max-content;padding-right:18px}.view span:first-child{width:52px;text-align:right;padding-right:16px;color:var(--muted);flex:none}.view code{white-space:pre;font:inherit}
+.view .hit{background:var(--red-dim);box-shadow:inset 4px 0 var(--red)}.view .hit.LOW,.view .hit.MEDIUM{background:#ffc94d1c;box-shadow:inset 4px 0 var(--amber)}
+#code{min-height:330px;white-space:pre;overflow:auto}
+pre{font:400 14px/1.7 var(--mono);background:var(--surface);border:1px solid var(--line);padding:18px;overflow-x:auto;margin:0 0 18px}
+</style>
+</head>
+<body><div class="wrap">
+<header class="top"><a class="mark" href="#">leakguard<b>_</b></a><nav><a href="#rules">Rules</a><a href="#use">Use it</a><a href="https://github.com/userVatsal/leakguard">GitHub</a></nav></header>
+<main>
+<h1>One password in git<span>stays there.</span></h1>
+<p class="lead">Deleting a password from your code doesn't delete it from the history. LeakGuard finds it in both, and stops the merge before it gets in.</p>
+<section class="tool" aria-label="Code scanner">
+<div class="two">
+  <div>
+    <label for="code">Paste some code. The keys in this example are made up.</label>
+    <textarea id="code" class="code" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="60000"></textarea>
+    <p class="status" role="status">Loading</p>
+  </div>
+  <div aria-live="polite">
+    <div class="big" id="verdict"></div>
+    <p class="muted" id="why" style="margin-top:10px"></p>
+    <label for="fail" style="margin-top:20px">Block the merge from this severity up</label>
+    <select id="fail"><option value="LOW">Low</option><option value="MEDIUM" selected>Medium</option><option value="HIGH">High</option><option value="CRITICAL">Critical</option></select>
+    <ul class="plain" id="found"></ul>
+  </div>
+</div>
+<div class="view" id="view" tabindex="0" aria-label="Scanned code with secrets hidden"></div>
+<p class="small muted" style="margin-top:12px">LeakGuard hides the middle of every secret it reports, so its own output can't leak one.</p>
+</section>
+<section id="rules"><h2>What it looks for</h2><p class="muted">Nine rules, plus a check for long random-looking text that no rule recognises. Obvious placeholders are skipped.</p><div class="table"><table><thead><tr><th>Secret</th><th>Severity</th></tr></thead><tbody id="ruleset"></tbody></table></div></section>
+<section id="use"><h2>Use it on your own project</h2>
+<p class="muted">The web page checks pasted text. The command line also searches every past commit.</p>
+<pre>pip install git+https://github.com/userVatsal/leakguard
+leakguard . --history --fail-on HIGH</pre>
+<p>It returns an error code when it finds something, so a GitHub Actions check or a pre-commit hook can block the merge.</p>
+<p><strong>Known limit.</strong> False alarms haven't been measured on a wide set of public projects yet. That test is next.</p></section>
+</main>
+<footer>Built by Vatsal Pareshkumar, BSc Artificial Intelligence, De Montfort University.</footer>
+</div>
+<script type="module">
+import { start, $, el, debounce } from './runtime.js';
+let run = null, saved = ''; const word = (s) => s[0] + s.slice(1).toLowerCase(); const colour = { CRITICAL: 'bad', HIGH: 'bad', MEDIUM: 'warn', LOW: 'warn' };
+function show(r) {
+  const n = r.findings.length, ok = r.blocking === 0;
+  $('#verdict').textContent = ok ? 'Merge allowed' : 'Merge blocked'; $('#verdict').className = 'big ' + (ok ? 'ok' : 'bad');
+  $('#why').textContent = n === 0 ? `No secrets found in ${r.lines} lines.` : `${n} ${n === 1 ? 'secret' : 'secrets'} found in ${r.lines} lines. ${r.blocking} at or above your limit.`;
+  $('#found').replaceChildren(...r.findings.map((f) => el('li', {}, el('span', {}, f.rule, el('br'), el('span', { class: 'mono small muted' }, `Line ${f.line_no}: ${f.preview}`)), el('span', { class: colour[f.severity] }, word(f.severity)))));
+  const hits = {}; for (const f of r.findings) hits[f.line_no] = f;
+  $('#view').replaceChildren(...r.text.split('\n').slice(0, 400).map((line, i) => { const f = hits[i + 1]; return el('div', { class: f ? 'hit ' + f.severity : '' }, el('span', {}, String(i + 1)), el('code', {}, f ? line.replace(/(["'])(.{9,})\1/, (m, q, s) => q + s.slice(0, 4) + '\u2022'.repeat(8) + q) : line || ' ')); }));
+}
+const scan = () => run && show(run('scan', { text: $('#code').value, fail_on: $('#fail').value }));
+run = await start((d) => { $('#code').value = saved = d.scan.text; saved = $('#code').value; show(d.scan); $('#ruleset').append(...d.rules.map((r) => el('tr', {}, el('td', {}, r.name), el('td', { class: colour[r.severity] }, word(r.severity))))); });
+$('#code').addEventListener('input', debounce(scan)); $('#fail').addEventListener('change', scan);
+if (run && $('#code').value === saved) $('#code').value = run('sample');
+scan();
+</script>
+</body></html>
