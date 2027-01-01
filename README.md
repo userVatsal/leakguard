@@ -8,11 +8,11 @@
 
 Deleting a password from your code doesn't remove it from git. Anyone who copies the repo can still read it in an old commit. LeakGuard checks both places.
 
-## See it
+## Try it in ten seconds
 
-| The verdict | The rules |
-| --- | --- |
-| ![Secrets blacked out beside a Merge blocked stamp](docs/images/verdict.png) | ![The list of nine rules and how serious each is](docs/images/rules.png) |
+Open the [live page](https://leakguard-gilt.vercel.app) on your phone. It shows a made-up file with four secrets blacked out. Tap each one to fix it, and the stamp changes from **Blocked** to **Cleared**. You can also paste your own code. Nothing you paste leaves your device.
+
+![Before and after: Blocked with four secrets, then Cleared](docs/images/verdict.png)
 
 ## What it does
 
@@ -41,7 +41,7 @@ git clone https://github.com/userVatsal/leakguard && cd leakguard
 python3 -m http.server -d web 8000
 ```
 
-Then open <http://localhost:8000>. The page runs this project's own Python inside the browser, so it always matches the code, and nothing you type is sent anywhere. After changing the code, run `python3 web/build.py`; a test fails if you forget.
+Then open <http://localhost:8000>. The page checks text in your browser, using rules exported from `scanner.py`. A test runs 600 random snippets through both and fails if they ever disagree. After changing a rule, run `python3 web/build.py`.
 
 ## Where things are
 

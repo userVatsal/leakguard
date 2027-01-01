@@ -2,52 +2,81 @@
 <html lang="en-GB">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LeakGuard: find leaked passwords in code</title>
-<meta name="description" content="Paste code and LeakGuard finds the passwords and API keys in it, then decides whether the merge should go ahead.">
+<title>LeakGuard: find the password hiding in your code</title>
+<meta name="description" content="Tap a leaked password to fix it, or paste your own code and see what LeakGuard finds. Nothing you paste leaves your phone.">
 <meta name="theme-color" content="#a9b8a4">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 2h24v28H4z' fill='%23fbfcf9' stroke='%23101410' stroke-width='2'/%3E%3Cpath d='M8 9h16v4H8zm0 8h11v4H8z' fill='%23101410'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body><div class="wrap">
-<header><a class="tab" href="#">LeakGuard</a><nav><a href="#rules">Rules</a><a href="#use">Use it</a><a href="https://github.com/userVatsal/leakguard">GitHub</a></nav></header>
+<header><a class="tab" href="#">LeakGuard</a><nav><a href="#use">Use it</a><a href="https://github.com/userVatsal/leakguard">GitHub</a></nav></header>
 <main>
-<section class="sheet" aria-label="Code scanner">
-  <h1>You deleted the <span class="r" tabindex="0">password</span>. Git kept it.</h1>
-  <p>Removing a password from your code doesn't remove it from the history. LeakGuard finds it in both, and stops the merge before it gets in.</p>
-  <label for="code" style="margin-top:30px">Paste some code. The keys in this example are made up.</label>
-  <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="60000"></textarea>
-  <p class="status" role="status">Loading</p>
-  <div class="finding">
-    <div><div class="doc" id="view" tabindex="0" aria-label="Scanned code with secrets blacked out"></div></div>
-    <div class="side" aria-live="polite"><div class="stamp" id="verdict"></div><p id="why"></p><label for="fail">Block the merge from</label><select id="fail"><option value="LOW">Low severity up</option><option value="MEDIUM" selected>Medium severity up</option><option value="HIGH">High severity up</option><option value="CRITICAL">Critical only</option></select></div>
-  </div>
-  <ol id="found"></ol>
+<section class="sheet" aria-label="Password finder">
+  <h1>Someone left a <span class="r">password</span> in here.</h1>
+  <p>People put passwords in code and then share the code. LeakGuard spots them before that happens.</p>
+  <div class="pick" role="group" aria-label="What to check"><button type="button" data-pick="leaky">Leaky file</button><button type="button" data-pick="safe">Safe file</button><button type="button" data-pick="own">My own</button></div>
+  <div id="own" hidden><label for="code">Paste any code or settings. It never leaves your device.</label><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" maxlength="60000" placeholder='password = "..."'></textarea></div>
+  <div class="verdict" role="status"><div class="stamp" id="verdict"></div><p id="why"></p></div>
+  <div class="doc" id="view" aria-label="The checked code, with secrets blacked out"></div>
+  <p id="fixed" hidden></p>
+  <button type="button" id="again" hidden>Put the passwords back</button>
 </section>
-<section class="sheet" id="rules"><h2>What it looks for</h2><p>Nine rules, plus a check for long random-looking text that no rule recognises. Obvious placeholders are skipped.</p><table><thead><tr><th>Secret</th><th>Severity</th></tr></thead><tbody id="ruleset"></tbody></table></section>
-<section class="sheet" id="use"><h2>Use it on your own project</h2><p>This page checks pasted text. The command line also searches every past commit.</p>
+<section class="sheet" id="use"><h2>You deleted it. Git kept it.</h2><p>Git is where most code is stored, and it remembers every old version. Delete a password today and it can still be read in yesterday's copy. This page checks one piece of text. The full tool, for a computer, also searches every past version.</p>
 <pre>pip install git+https://github.com/userVatsal/leakguard
-leakguard . --history --fail-on HIGH</pre>
-<p>It returns an error code when it finds something, so a GitHub Actions check or a pre-commit hook can block the merge.</p>
-<p><strong>Known limit.</strong> False alarms haven't been measured on a wide set of public projects yet. That test is next.</p></section>
+leakguard . --history</pre>
+<p>It can also run on GitHub and block a change that contains a password.</p></section>
+<section class="sheet" id="rules"><h2>What it looks for</h2><p>Nine kinds of secret, plus any long random-looking text. Obvious stand-ins like "your_password_here" are skipped.</p><table><thead><tr><th>Secret</th><th>How bad</th></tr></thead><tbody id="ruleset"></tbody></table>
+<p class="soft">Known limit: false alarms haven't been measured on a wide set of public projects yet.</p></section>
 </main>
 <footer>Built by Vatsal Pareshkumar, BSc Artificial Intelligence, De Montfort University.</footer>
 </div>
 <script type="module">
-import { start, $, el, debounce } from './runtime.js';
-let run = null, saved = ''; const word = (s) => s[0] + s.slice(1).toLowerCase(); 
-function show(r) {
-  const n = r.findings.length, ok = r.blocking === 0;
-  $('#verdict').textContent = ok ? 'Cleared' : 'Merge blocked'; $('#verdict').className = 'stamp' + (ok ? ' ok' : '');
-  $('#why').textContent = n === 0 ? `No secrets found in ${r.lines} lines.` : `${n} ${n === 1 ? 'secret' : 'secrets'} found in ${r.lines} lines. ${r.blocking} at or above your limit.`;
-  $('#found').replaceChildren(...r.findings.map((f) => el('li', {}, el('span', { class: 'ln' }, `Line ${f.line_no}`), el('span', {}, f.rule), el('span', { class: 'sev ' + f.severity }, word(f.severity)))));
-  const hits = {}; for (const f of r.findings) hits[f.line_no] = f;
-  const black = (line) => { const m = line.match(/^(.*?["'])([^"']{8,})(["'].*)$/); return m ? [m[1], el('span', { class: 'r' }, '\u2588'.repeat(Math.min(m[2].length, 26))), m[3]] : [el('span', { class: 'r' }, '\u2588'.repeat(20))]; };
-  $('#view').replaceChildren(...r.text.split('\n').slice(0, 400).map((line, i) => el('div', { class: hits[i + 1] ? 'hit' : '' }, el('span', { class: 'no' }, String(i + 1)), el('code', {}, ...(hits[i + 1] ? black(line) : [line || ' '])))));
+import { scan, splitLines, ruleList } from './scan.js';
+import { leaky, safe } from './samples.js';
+const $ = (s) => document.querySelector(s);
+const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const word = (s) => s[0] + s.slice(1).toLowerCase();
+const NAMES = { 'AWS access key ID': 'Amazon cloud key', 'GitHub token': 'GitHub key', 'Stripe secret key': 'Stripe payments key', 'Slack token': 'Slack key', 'Google API key': 'Google key', 'Private key block': 'Private key', JWT: 'Login token', 'Database URL with password': 'Database password', 'Hard-coded password': 'Password', 'High-entropy string': 'Looks like a random key' };
+let pick = 'leaky', text = leaky, fixes = 0;
+
+// What a developer would do: read the value from outside the code instead.
+function fix(line) {
+  const m = line.match(/^(\s*(?:const |let |var |export )?)([A-Za-z_][\w.]*)\s*=/);
+  return m ? `${m[1]}${m[2]} = os.environ["${m[2].toUpperCase()}"]` : '# secret removed';
 }
-const scan = () => run && show(run('scan', { text: $('#code').value, fail_on: $('#fail').value }));
-run = await start((d) => { $('#code').value = saved = d.scan.text; saved = $('#code').value; show(d.scan); $('#ruleset').append(...d.rules.map((r) => el('tr', {}, el('td', {}, r.name), el('td', { class: 'sev ' + r.severity }, word(r.severity))))); });
-$('#code').addEventListener('input', debounce(scan)); $('#fail').addEventListener('change', scan);
-if (run && $('#code').value === saved) $('#code').value = run('sample');
-scan();
+function blackOut(line, found) {
+  const out = []; let rest = line;
+  for (const f of found.map((f) => f.value).sort((a, b) => line.indexOf(a) - line.indexOf(b))) {
+    const at = rest.indexOf(f); if (at < 0) continue;
+    out.push(rest.slice(0, at), el('span', { className: 'r' }, '\u2588'.repeat(Math.min(Math.max(f.length, 6), 16)))); rest = rest.slice(at + f.length);
+  }
+  return [...out, rest];
+}
+function draw() {
+  const found = scan(text), lines = splitLines(text), n = found.length, empty = !text.trim();
+  $('#verdict').textContent = empty ? 'Waiting' : n ? 'Blocked' : 'Cleared';
+  $('#verdict').className = 'stamp' + (empty ? ' wait' : n ? '' : ' ok');
+  $('#why').textContent = empty ? 'Paste something above.' : n ? `${n} secret${n > 1 ? 's' : ''} found. Tap a black line to fix it.` : fixes ? 'All clean. This is safe to share now.' : `No secrets in ${lines.length} line${lines.length === 1 ? '' : 's'}.`;
+  $('#view').replaceChildren(...lines.slice(0, 400).map((line, i) => {
+    const here = found.filter((f) => f.line === i + 1);
+    if (!here.length) return el('div', { className: 'line' }, el('code', {}, line || ' '));
+    const b = el('button', { type: 'button', className: 'line hit' }, el('code', {}, ...blackOut(line, here)), el('small', {}, `${NAMES[here[0].rule] || here[0].rule}. Tap to fix`));
+    b.addEventListener('click', () => { const all = splitLines(text); all[i] = fix(line); text = all.join('\n'); fixes += 1; if (pick === 'own') $('#code').value = text; draw(); });
+    return b;
+  }));
+  const done = !n && fixes > 0;
+  $('#fixed').hidden = !done; $('#again').hidden = !(done && pick === 'leaky');
+  if (done) $('#fixed').textContent = 'The secrets now live outside the code. In real life, also change them: anyone who saw the old file still has them.';
+}
+function choose(p) {
+  pick = p; fixes = 0; text = p === 'leaky' ? leaky : p === 'safe' ? safe : $('#code').value;
+  for (const b of document.querySelectorAll('[data-pick]')) b.setAttribute('aria-pressed', b.dataset.pick === p);
+  $('#own').hidden = p !== 'own'; draw(); if (p === 'own') $('#code').focus();
+}
+document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => choose(b.dataset.pick)));
+$('#code').addEventListener('input', () => { text = $('#code').value; fixes = 0; draw(); });
+$('#again').addEventListener('click', () => choose('leaky'));
+$('#ruleset').append(...ruleList.map((r) => el('tr', {}, el('td', {}, NAMES[r.name] || r.name), el('td', { className: 'sev ' + r.severity }, word(r.severity)))));
+choose('leaky');
 </script>
 </body></html>
