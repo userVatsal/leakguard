@@ -31,7 +31,8 @@ pip install git+https://github.com/userVatsal/leakguard
 leakguard .                      # scan the current folder
 leakguard . --history            # also scan every commit
 leakguard . --fail-on HIGH --json
-python -m pytest -q                            # 22 tests
+leakguard . --exclude 'tests/*'               # skip fake keys in your tests
+python -m pytest -q                            # 24 tests
 ```
 
 ## Limits
