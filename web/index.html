@@ -28,7 +28,7 @@ leakguard . --history</pre>
 <section class="sheet" id="rules"><h2>What it looks for</h2><p>Nine kinds of secret, plus any long random-looking text. Obvious stand-ins like "your_password_here" are skipped.</p><table><thead><tr><th>Secret</th><th>How bad</th></tr></thead><tbody id="ruleset"></tbody></table>
 <p class="soft">Known limit: false alarms haven't been measured on a wide set of public projects yet.</p></section>
 </main>
-<footer>Built by Vatsal Pareshkumar, BSc Artificial Intelligence, De Montfort University.</footer>
+<footer>Built by Vatsal Pareshkumar, BSc Artificial Intelligence, De Montfort University.<p class="counts">Vercel counts visits to this page without cookies. If you say yes, Google Analytics also shows us how the page is used, with cookies that last up to two years. Anything you paste stays on your device. <button type="button" id="cookies">Cookie choice</button></p></footer>
 </div>
 <script type="module">
 import { scan, splitLines, ruleList } from './scan.js';
@@ -79,4 +79,5 @@ $('#again').addEventListener('click', () => choose('leaky'));
 $('#ruleset').append(...ruleList.map((r) => el('tr', {}, el('td', {}, NAMES[r.name] || r.name), el('td', { className: 'sev ' + r.severity }, word(r.severity)))));
 choose('leaky');
 </script>
+<script type="module" src="analytics.js"></script>
 </body></html>
