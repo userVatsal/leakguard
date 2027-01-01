@@ -25,7 +25,7 @@ RULES = [
 CANDIDATE = re.compile(r"['\"]([A-Za-z0-9+/=_\-]{24,})['\"]")
 ENTROPY_THRESHOLD = 4.5
 
-SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist", "build"}
+SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist", "build", ".pytest_cache", ".next"}
 SKIP_EXT = {".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip", ".ico", ".woff", ".woff2", ".lock"}
 ALLOW_MARKER = "leakguard:allow"
 PLACEHOLDERS = ("example", "placeholder", "changeme", "your_", "xxxx", "dummy")
